@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ASLAB
+  MAHASISWA
+}
+
+enum StatusKuis {
+  DRAFT
+  PUBLISHED
+}
+
+enum StatusSesi {
+  LOBBY
+  BERLANGSUNG
+  SELESAI
+}
+
+model User {
+  id           String   @id @default(uuid())
+  nama         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(MAHASISWA)
+  avatarUrl    String?  @map("avatar_url")
+  avatarCldId  String?  @map("avatar_cld_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  refreshTokens RefreshToken[]
+  materi        Materi[]
+  kuis          Kuis[]
+  hasilSesi     HasilSesi[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model Materi {
+  id          String   @id @default(uuid())
+  uploaderId  String   @map("uploader_id")
+  judul       String
+  deskripsi   String?
+  aiProcessed Boolean  @default(false) @map("ai_processed")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  uploader User   @relation(fields: [uploaderId], references: [id])
+  kuis     Kuis[]
+
+  @@map("materi")
+}
+
+model Kuis {
+  id          String     @id @default(uuid())
+  materiId    String     @map("materi_id")
+  creatorId   String     @map("creator_id")
+  judul       String
+  durasiDetik Int        @default(20) @map("durasi_detik")
+  status      StatusKuis @default(DRAFT)
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  materi Materi     @relation(fields: [materiId], references: [id], onDelete: Cascade)
+  creator User      @relation(fields: [creatorId], references: [id])
+  soal   Soal[]
+  sesi   SesiKuis[]
+
+  @@map("kuis")
+}
+
+model Soal {
+  id           String   @id @default(uuid())
+  kuisId       String   @map("kuis_id")
+  pertanyaan   String
+  pilihan      Json
+  jawabanBenar String   @map("jawaban_benar")
+  penjelasan   String?
+  poin         Int      @default(100)
+  urutan       Int      @default(0)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  kuis        Kuis          @relation(fields: [kuisId], references: [id], onDelete: Cascade)
+  jawabanSoal JawabanSoal[]
+
+  @@map("soal")
+}
+
+model SesiKuis {
+  id        String     @id @default(uuid())
+  kuisId    String     @map("kuis_id")
+  kodeRoom  String     @unique @map("kode_room")
+  status    StatusSesi @default(LOBBY)
+  soalKe    Int        @default(0) @map("soal_ke")
+  mulaiAt   DateTime?  @map("mulai_at")
+  selesaiAt DateTime?  @map("selesai_at")
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  kuis      Kuis        @relation(fields: [kuisId], references: [id])
+  hasilSesi HasilSesi[]
+
+  @@map("sesi_kuis")
+}
+
+model HasilSesi {
+  id        String   @id @default(uuid())
+  sesiId    String   @map("sesi_id")
+  userId    String   @map("user_id")
+  skorTotal Int      @default(0) @map("skor_total")
+  rank      Int?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  sesi        SesiKuis      @relation(fields: [sesiId], references: [id])
+  user        User          @relation(fields: [userId], references: [id])
+  jawabanSoal JawabanSoal[]
+
+  @@unique([sesiId, userId])
+  @@map("hasil_sesi")
+}
+
+model JawabanSoal {
+  id          String   @id @default(uuid())
+  hasilSesiId String   @map("hasil_sesi_id")
+  soalId      String   @map("soal_id")
+  jawaban     String
+  benar       Boolean
+  poinDapat   Int      @map("poin_dapat")
+  waktuJawab  Int      @map("waktu_jawab")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  hasilSesi HasilSesi @relation(fields: [hasilSesiId], references: [id], onDelete: Cascade)
+  soal      Soal      @relation(fields: [soalId], references: [id])
+
+  @@map("jawaban_soal")
+}
